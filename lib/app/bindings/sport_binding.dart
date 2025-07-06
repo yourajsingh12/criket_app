@@ -1,4 +1,3 @@
-// lib/bindings/sport_binding.dart
 import 'package:get/get.dart';
 
 import '../controllers/sport_controller.dart';

@@ -2,8 +2,6 @@ import 'package:crickle/app/routes/app_routes.dart';
 import 'package:crickle/app/views/widgets/custom_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:flutter/animation.dart';
-
 import '../../controllers/auth_controller.dart';
 import '../../controllers/phone_controller.dart';
 import '../widgets/auth_divider.dart';

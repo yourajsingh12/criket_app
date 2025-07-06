@@ -1,4 +1,5 @@
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:google_maps_webservice/places.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -12,6 +13,9 @@ class MatchController extends GetxController {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final selectedLatLng = Rx<LatLng?>(null);
   final SportService sportService = SportService();
+
+  final GoogleMapsPlaces _places = GoogleMapsPlaces(apiKey: 'AIzaSyDn9sKoYYRqifgExKgN7nP5Q5ntnd_bMSk');
+  final RxList<PlacesSearchResult> locationSuggestions = <PlacesSearchResult>[].obs;
 
   // Inputs
   final selectedSport = "Cricket".obs;
@@ -43,6 +47,42 @@ class MatchController extends GetxController {
       }
     } catch (e) {
       Get.snackbar("Error", "Failed to load sports: $e");
+    }
+  }
+
+  Future<void> getLocationSuggestions(String query) async {
+    if (query.isEmpty) {
+      locationSuggestions.clear();
+      return;
+    }
+
+    try {
+      final response = await _places.searchByText(
+        query,
+        language: 'en',
+      );
+
+      if (response.isOkay) {
+        locationSuggestions.assignAll(response.results);
+      } else {
+        locationSuggestions.clear();
+      }
+    } catch (e) {
+      locationSuggestions.clear();
+      debugPrint('Location suggestion error: $e');
+    }
+  }
+
+  Future<void> selectLocation(PlacesSearchResult result) async {
+    try {
+      final details = await _places.getDetailsByPlaceId(result.placeId);
+      if (details.status == "OK") {
+        final location = details.result.geometry!.location;
+        selectedLatLng.value = LatLng(location.lat, location.lng);
+        locationController.text = result.name;
+      }
+    } catch (e) {
+      Get.snackbar("Error", "Failed to get location details");
     }
   }
 

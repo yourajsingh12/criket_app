@@ -1,7 +1,6 @@
 import 'package:crickle/app/views/home/home_view.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
 import '../views/auth/login_view.dart';
 import '../views/widgets/main_scaffold.dart';
 

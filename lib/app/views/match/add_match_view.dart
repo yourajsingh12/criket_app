@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:get/get.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:google_maps_webservice/places.dart';
 import '../../controllers/match_controller.dart';
 import '../widgets/custom_input.dart';
 
@@ -78,13 +81,45 @@ class AddMatchView extends StatelessWidget {
             ),
 
             const SizedBox(height: 16),
-
-            // Row 4: Location Input
-            CustomInput(
-              controller: matchC.locationController,
-              label: "Location (Google Search)",
+            const Text("Location", style: TextStyle(fontSize: 16)),
+            const SizedBox(height: 8),
+            TypeAheadField<PlacesSearchResult>(
+              // Changed from textFieldConfiguration to textFieldConfiguration
+              builder: (context, controller, focusNode) {
+                return TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  decoration: InputDecoration(
+                    hintText: "Search location...",
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: matchC.locationController.text.isNotEmpty
+                        ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        matchC.locationController.clear();
+                        matchC.selectedLatLng.value = null;
+                      },
+                    )
+                        : null,
+                  ),
+                );
+              },
+              suggestionsCallback: (pattern) async {
+                await matchC.getLocationSuggestions(pattern);
+                return matchC.locationSuggestions;
+              },
+              itemBuilder: (context, PlacesSearchResult suggestion) {
+                return ListTile(
+                  leading: const Icon(Icons.location_on),
+                  title: Text(suggestion.name ?? ''),
+                );
+              }, onSelected: (PlacesSearchResult value) {
+              matchC.selectLocation(value);
+            },
             ),
-
             const SizedBox(height: 16),
 
             // Row 5: Description

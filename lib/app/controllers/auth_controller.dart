@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/material.dart';
-import '../views/auth/otp_verify_screen.dart';
 import '../views/widgets/main_scaffold.dart';
 
 class AuthController extends GetxController {
