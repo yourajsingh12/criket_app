@@ -17,6 +17,8 @@ class AuthController extends GetxController {
   final RxBool _isOtpSent = false.obs;
   final RxString _verificationId = ''.obs;
   final otpController = TextEditingController();
+  final RxBool isLoading = false.obs;
+  final RxBool isVerifying = false.obs;
 
   bool get isOtpSent => _isOtpSent.value;
   String get verificationId => _verificationId.value;
@@ -31,11 +33,38 @@ class AuthController extends GetxController {
   Future<void> register(String email, String password) async {
     try {
       debugPrint("[Auth] Registering user: $email");
-      await _auth.createUserWithEmailAndPassword(email: email, password: password);
-      debugPrint("[Auth] Registration successful");
+
+      // Create user in Firebase Auth
+      final userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      final user = userCredential.user;
+      if (user != null) {
+        debugPrint("[Auth] Registration successful");
+        final userDoc = await _firestore.collection('users').doc(user.uid).get();
+        if(!userDoc.exists){
+          await _firestore.collection('users').doc(user.uid).set({
+            'uid': user.uid,
+            'email': email,
+            'password': password,
+            'createdAt': FieldValue.serverTimestamp(),
+            'provider': 'email',
+            'name': '',
+            'photoURL': '',
+          });
+        }
+        debugPrint("[Firestore] User document created for email registration");
+        Get.offAll(() => MainScaffold(currentIndex: 0));
+      }
     } catch (e) {
       debugPrint("[Auth][Register] Error: $e");
-      Get.snackbar("Register Failed", e.toString());
+      Get.snackbar(
+        "Register Failed",
+        e.toString(),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 
@@ -104,6 +133,7 @@ class AuthController extends GetxController {
   // Phone Auth with OTP on same page
   Future<void> signInWithPhone(String phoneNumber) async {
     try {
+      isLoading.value = true;
       await _auth.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         verificationCompleted: (PhoneAuthCredential credential) async {
@@ -123,6 +153,8 @@ class AuthController extends GetxController {
       );
     } catch (e) {
       Get.snackbar("Error", e.toString());
+    }finally{
+      isLoading.value = false;
     }
   }
 
@@ -143,6 +175,7 @@ class AuthController extends GetxController {
   // Verify OTP
   Future<void> verifyOTP() async {
     try {
+      isVerifying.value = true;
       PhoneAuthCredential credential = PhoneAuthProvider.credential(
         verificationId: _verificationId.value,
         smsCode: otpController.text.trim(),
@@ -157,6 +190,8 @@ class AuthController extends GetxController {
       Get.offAll(() => MainScaffold(currentIndex: 0));
     } catch (e) {
       Get.snackbar("Error", "Invalid OTP");
+    }finally{
+      isVerifying.value = false;
     }
   }
 
@@ -172,6 +207,8 @@ class AuthController extends GetxController {
           'phone': user.phoneNumber ?? '',
           'createdAt': FieldValue.serverTimestamp(),
           'provider': 'phone',
+          'name': user.displayName ?? 'User',
+          'photoURL': user.photoURL ?? '',
         });
       }
     }
