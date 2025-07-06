@@ -1,9 +1,10 @@
+import 'dart:ffi';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:get/get.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:google_maps_webservice/places.dart';
 import '../../controllers/match_controller.dart';
+import '../../models/location_prediction.dart';
 import '../widgets/custom_input.dart';
 
 class AddMatchView extends StatelessWidget {
@@ -83,12 +84,25 @@ class AddMatchView extends StatelessWidget {
             const SizedBox(height: 16),
             const Text("Location", style: TextStyle(fontSize: 16)),
             const SizedBox(height: 8),
-            TypeAheadField<PlacesSearchResult>(
-              // Changed from textFieldConfiguration to textFieldConfiguration
+            TypeAheadField<LocationPrediction>(
+              debounceDuration: const Duration(milliseconds: 500),
               builder: (context, controller, focusNode) {
+                matchC.locationController.addListener(() {
+                  if (controller.text != matchC.locationController.text) {
+                    controller.text = matchC.locationController.text;
+                    controller.selection = TextSelection.collapsed(
+                      offset: controller.text.length,
+                    );
+                  }
+                });
                 return TextField(
                   controller: controller,
                   focusNode: focusNode,
+                  onChanged: (value) {
+                    if (value.length < 2) {
+                      matchC.locationSuggestions.clear();
+                    }
+                  },
                   decoration: InputDecoration(
                     hintText: "Search location...",
                     border: OutlineInputBorder(
@@ -108,17 +122,28 @@ class AddMatchView extends StatelessWidget {
                 );
               },
               suggestionsCallback: (pattern) async {
-                await matchC.getLocationSuggestions(pattern);
+                if (pattern.length >= 2) {
+                  await matchC.getLocationSuggestions(pattern);
+                }
                 return matchC.locationSuggestions;
               },
-              itemBuilder: (context, PlacesSearchResult suggestion) {
+              itemBuilder: (context, LocationPrediction suggestion) {
                 return ListTile(
                   leading: const Icon(Icons.location_on),
-                  title: Text(suggestion.name ?? ''),
+                  title: Text(suggestion.text ?? ''),
                 );
-              }, onSelected: (PlacesSearchResult value) {
-              matchC.selectLocation(value);
-            },
+              },
+              onSelected: (LocationPrediction value) {
+                matchC.selectLocation(value);
+              },
+                emptyBuilder: (context){
+                  return matchC.locationController.text.length >= 2
+                      ? const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text("No locations found"),
+                  )
+                      : const SizedBox();
+                }
             ),
             const SizedBox(height: 16),
 

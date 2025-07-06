@@ -1,10 +1,11 @@
+import 'package:crickle/app/services/location_service.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:google_maps_webservice/places.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../models/location_prediction.dart';
 import '../models/match_model.dart';
 import '../services/sport_service.dart';
 
@@ -13,9 +14,10 @@ class MatchController extends GetxController {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final selectedLatLng = Rx<LatLng?>(null);
   final SportService sportService = SportService();
-
-  final GoogleMapsPlaces _places = GoogleMapsPlaces(apiKey: 'AIzaSyDn9sKoYYRqifgExKgN7nP5Q5ntnd_bMSk');
-  final RxList<PlacesSearchResult> locationSuggestions = <PlacesSearchResult>[].obs;
+  final LocationService locationService = LocationService(apiKey: 'AIzaSyDn9sKoYYRqifgExKgN7nP5Q5ntnd_bMSk');
+  final RxString _lastSearchQuery = ''.obs;
+  final RxString _selectedLocation = ''.obs;
+  final RxList<LocationPrediction> locationSuggestions = <LocationPrediction>[].obs;
 
   // Inputs
   final selectedSport = "Cricket".obs;
@@ -51,36 +53,31 @@ class MatchController extends GetxController {
   }
 
   Future<void> getLocationSuggestions(String query) async {
-    if (query.isEmpty) {
+    if (query.length < 2) {
       locationSuggestions.clear();
       return;
     }
+    if (query == _lastSearchQuery.value || query == _selectedLocation.value) return;
+    _lastSearchQuery.value = query;
 
     try {
-      final response = await _places.searchByText(
-        query,
-        language: 'en',
-      );
-
-      if (response.isOkay) {
-        locationSuggestions.assignAll(response.results);
-      } else {
-        locationSuggestions.clear();
-      }
+      _selectedLocation.value = "";
+      final response = await locationService.getSuggestions(input: query, latitude: 25.5965733, longitude: 85.1690123);
+      locationSuggestions.assignAll(response.suggestions);
     } catch (e) {
       locationSuggestions.clear();
       debugPrint('Location suggestion error: $e');
     }
   }
 
-  Future<void> selectLocation(PlacesSearchResult result) async {
+  Future<void> selectLocation(LocationPrediction result) async {
     try {
-      final details = await _places.getDetailsByPlaceId(result.placeId);
-      if (details.status == "OK") {
-        final location = details.result.geometry!.location;
-        selectedLatLng.value = LatLng(location.lat, location.lng);
-        locationController.text = result.name;
-      }
+      final details = await locationService.getPlaceDetails(result.placeId);
+      selectedLatLng.value = details.location;
+      locationSuggestions.clear();
+      _selectedLocation.value = details.formattedAddress;
+      _lastSearchQuery.value = '';
+      locationController.text = details.formattedAddress;
     } catch (e) {
       Get.snackbar("Error", "Failed to get location details");
     }
