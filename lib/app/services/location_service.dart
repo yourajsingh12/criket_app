@@ -64,4 +64,23 @@ class LocationService {
           'formattedAddress,location',*/
     };
   }
+
+  Future<String> reverseGeocode(double lat, double lng) async {
+    final response = await http.get(
+      Uri.parse('https://maps.googleapis.com/maps/api/geocode/json')
+          .replace(queryParameters: {
+        'latlng': '$lat,$lng',
+        'key': apiKey,
+      }),
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      if (data['status'] == 'OK' && data['results'].isNotEmpty) {
+        return data['results'][0]['formatted_address'];
+      }
+    }
+    return "Lat: ${lat.toStringAsFixed(4)}, Lng: ${lng.toStringAsFixed(4)}";
+  }
+
 }

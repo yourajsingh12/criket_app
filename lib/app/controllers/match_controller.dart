@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/location_prediction.dart';
 import '../models/match_model.dart';
 import '../services/sport_service.dart';
+import 'package:geolocator/geolocator.dart';
 
 class MatchController extends GetxController {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -57,31 +58,57 @@ class MatchController extends GetxController {
       locationSuggestions.clear();
       return;
     }
+
     if (query == _lastSearchQuery.value || query == _selectedLocation.value) return;
+
     _lastSearchQuery.value = query;
 
     try {
       _selectedLocation.value = "";
-      final response = await locationService.getSuggestions(input: query, latitude: 25.5965733, longitude: 85.1690123);
-      locationSuggestions.assignAll(response.suggestions);
+
+      final response = await locationService.getSuggestions(
+        input: query,
+        latitude: 25.5965733,
+        longitude: 85.1690123,
+      );
+
+      final currentLocationOption = LocationPrediction(
+        placeId: "current_location",
+        text: "📍 Use Current Location",
+      );
+
+      locationSuggestions.assignAll([
+        currentLocationOption,
+        ...response.suggestions,
+      ]);
     } catch (e) {
       locationSuggestions.clear();
       debugPrint('Location suggestion error: $e');
     }
   }
 
+
   Future<void> selectLocation(LocationPrediction result) async {
     try {
+      if (result.placeId == "current_location") {
+        await fetchCurrentLocation(); // Call your existing method
+        return;
+      }
+
       final details = await locationService.getPlaceDetails(result.placeId);
-      selectedLatLng.value = details.location;
+      selectedLatLng.value = LatLng(
+        details.location.latitude,
+        details.location.longitude,
+      );
       locationSuggestions.clear();
       _selectedLocation.value = details.formattedAddress;
       _lastSearchQuery.value = '';
       locationController.text = details.formattedAddress;
     } catch (e) {
-      Get.snackbar("Error", "Failed to get location details");
+      Get.snackbar("Error", "Failed to get location details: $e");
     }
   }
+
 
   Future<void> pickDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
@@ -152,6 +179,48 @@ class MatchController extends GetxController {
       Get.snackbar("Success", "Match created successfully");
     } catch (e) {
       Get.snackbar("Error", e.toString());
+    }
+  }
+
+
+  Future<void> fetchCurrentLocation() async {
+    try {
+      // Check permissions
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission != LocationPermission.whileInUse &&
+            permission != LocationPermission.always) {
+          Get.snackbar("Permission Denied", "Location permission is required");
+          return;
+        }
+      }
+
+      // Show loading
+      Get.dialog(Center(child: CircularProgressIndicator()));
+
+      // Get position
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.best,
+      );
+
+      // Get address
+      final address = await locationService.reverseGeocode(
+        position.latitude,
+        position.longitude,
+      );
+
+      // Update UI
+      selectedLatLng.value = LatLng(position.latitude, position.longitude);
+      locationController.text = address;
+      _selectedLocation.value = address;
+      locationSuggestions.clear();
+
+      // Close loading
+      Get.back();
+    } catch (e) {
+      Get.back();
+      Get.snackbar("Error", "Failed to get location: ${e.toString()}");
     }
   }
 }
